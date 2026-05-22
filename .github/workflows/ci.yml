@@ -1,0 +1,30 @@
+name: jetton
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+jobs:
+  acton:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Acton
+        run: |
+          curl -LsSf https://ton.org/acton/install.sh | sh
+          echo "$HOME/.acton/bin" >> "$GITHUB_PATH"
+      - name: Prepare Acton stdlib
+        run: acton init --stdlib-only
+      - name: Version
+        run: acton --version
+      - name: Build
+        run: acton build
+      - name: Generate wrappers
+        run: acton run wrappers
+      - name: Test
+        run: acton test tests
+      - name: Check
+        run: acton check
+      - name: Format check
+        run: acton fmt --check .

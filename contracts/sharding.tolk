@@ -1,0 +1,2 @@
+const MY_WORKCHAIN = 0
+const SHARD_DEPTH = 4

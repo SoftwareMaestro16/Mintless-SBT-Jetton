@@ -1,0 +1,8 @@
+.acton/
+build/
+gen/
+*.boc
+*.fif
+wallets.toml
+global.wallets.toml
+.env

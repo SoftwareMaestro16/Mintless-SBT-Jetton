@@ -1,0 +1,17 @@
+{
+  "name": "mintless-sbt-jetton-contracts",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "acton build",
+    "test": "acton test tests",
+    "check": "acton check",
+    "fmt": "acton fmt .",
+    "fmt:check": "acton fmt --check .",
+    "wrappers": "acton run wrappers",
+    "deploy:testnet": "acton run deploy --net testnet --tonconnect --explorer tonviewer",
+    "verify-proof:testnet": "acton run verify-proof --fork-net testnet",
+    "info:testnet": "acton run info --fork-net testnet"
+  }
+}
