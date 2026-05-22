@@ -91,6 +91,53 @@ get fun `test wallet: burn value below 0_01 TON is rejected`() {
     expect(wallet.getWalletData().jettonBalance).toEqual(100);
 }
 
+get fun `test wallet: zero burn is rejected`() {
+    val (minter, admin, alice, _) = deployMinter();
+    updateSingleLeafRoot(minter, admin, 1, alice.address, 100);
+    expect(claim(minter, alice, alice.address, 100, emptyProof())).toHaveAllSuccessfulTxs();
+
+    val wallet = walletOf(minter, alice.address);
+    val res = wallet.sendAskToBurn(
+        alice.address,
+        0,
+        0,
+        alice.address,
+        null,
+        { value: BURN_MSG_VALUE },
+    );
+    expect(res).toHaveFailedTx<AskToBurn>({
+        from: alice.address,
+        to: wallet.address,
+        exitCode: Errors.InvalidMessage,
+    });
+    expect(wallet.getWalletData().jettonBalance).toEqual(100);
+    expect(minter.getJettonData().totalSupply).toEqual(100);
+}
+
+get fun `test wallet: outsider cannot credit balance with internal transfer`() {
+    val (minter, admin, alice, bob) = deployMinter();
+    updateSingleLeafRoot(minter, admin, 1, alice.address, 100);
+    expect(claim(minter, alice, alice.address, 100, emptyProof())).toHaveAllSuccessfulTxs();
+
+    val wallet = walletOf(minter, alice.address);
+    val res = wallet.sendInternalTransferStep(
+        bob.address,
+        0,
+        50,
+        null,
+        bob.address,
+        0,
+        inlineEmptyPayload(),
+        { value: ton("0.05") },
+    );
+    expect(res).toHaveFailedTx<InternalTransferStep>({
+        from: bob.address,
+        to: wallet.address,
+        exitCode: Errors.NotValidWallet,
+    });
+    expect(wallet.getWalletData().jettonBalance).toEqual(100);
+}
+
 get fun `test wallet: forged burn bounce cannot inflate balance`() {
     val (minter, admin, alice, bob) = deployMinter();
     updateSingleLeafRoot(minter, admin, 1, alice.address, 100);
@@ -111,6 +158,49 @@ get fun `test wallet: forged burn bounce cannot inflate balance`() {
     testing.processSingleTraceStep(bob.address, forgedBounce);
 
     expect(wallet.getWalletData().jettonBalance).toEqual(100);
+    expect(minter.getJettonData().totalSupply).toEqual(100);
+}
+
+get fun `test minter: forged burn notification cannot reduce supply`() {
+    val (minter, admin, alice, bob) = deployMinter();
+    updateSingleLeafRoot(minter, admin, 1, alice.address, 100);
+    expect(claim(minter, alice, alice.address, 100, emptyProof())).toHaveAllSuccessfulTxs();
+
+    val forged = minter.sendBurnNotificationForMinter(
+        bob.address,
+        0,
+        25,
+        alice.address,
+        bob.address,
+        { value: ton("0.2") },
+    );
+    expect(forged).toHaveFailedTx<BurnNotificationForMinter>({
+        from: bob.address,
+        to: minter.address,
+        exitCode: Errors.NotValidWallet,
+    });
+    expect(minter.getJettonData().totalSupply).toEqual(100);
+}
+
+get fun `test minter: valid wallet cannot underflow total supply`() {
+    val (minter, admin, alice, _) = deployMinter();
+    updateSingleLeafRoot(minter, admin, 1, alice.address, 100);
+    expect(claim(minter, alice, alice.address, 100, emptyProof())).toHaveAllSuccessfulTxs();
+
+    val wallet = walletOf(minter, alice.address);
+    val forgedOverburn = minter.sendBurnNotificationForMinter(
+        wallet.address,
+        0,
+        101,
+        alice.address,
+        alice.address,
+        { value: ton("0.2") },
+    );
+    expect(forgedOverburn).toHaveFailedTx<BurnNotificationForMinter>({
+        from: wallet.address,
+        to: minter.address,
+        exitCode: Errors.BalanceError,
+    });
     expect(minter.getJettonData().totalSupply).toEqual(100);
 }
 

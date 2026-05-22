@@ -94,6 +94,92 @@ get fun `test claim: standard transfer custom_payload can trigger claim`() {
     expect(minter.getJettonData().totalSupply).toEqual(175);
 }
 
+get fun `test claim: custom_payload path remains strict self claim only`() {
+    val (minter, admin, alice, bob) = deployMinter();
+    updateSingleLeafRoot(minter, admin, 1, alice.address, 100);
+    expect(claim(minter, alice, alice.address, 100, emptyProof())).toHaveAllSuccessfulTxs();
+
+    updateSingleLeafRoot(minter, admin, 2, alice.address, 175);
+    val wallet = walletOf(minter, alice.address);
+    val payload = MintlessClaimCustomPayload { proof: emptyProof() }.toCell();
+
+    expect(
+        wallet.sendAskToTransfer(
+            bob.address,
+            0,
+            175,
+            alice.address,
+            alice.address,
+            payload,
+            0,
+            inlineEmptyPayload(),
+            { value: CLAIM_MSG_VALUE },
+        ),
+    ).toHaveFailedTx<AskToTransfer>({
+        from: bob.address,
+        to: wallet.address,
+        exitCode: Errors.NotOwner,
+    });
+
+    expect(
+        wallet.sendAskToTransfer(
+            alice.address,
+            0,
+            175,
+            bob.address,
+            alice.address,
+            payload,
+            0,
+            inlineEmptyPayload(),
+            { value: CLAIM_MSG_VALUE },
+        ),
+    ).toHaveFailedTx<AskToTransfer>({
+        from: alice.address,
+        to: wallet.address,
+        exitCode: Errors.TransferDisabled,
+    });
+
+    expect(
+        wallet.sendAskToTransfer(
+            alice.address,
+            0,
+            175,
+            alice.address,
+            bob.address,
+            payload,
+            0,
+            inlineEmptyPayload(),
+            { value: CLAIM_MSG_VALUE },
+        ),
+    ).toHaveFailedTx<AskToTransfer>({
+        from: alice.address,
+        to: wallet.address,
+        exitCode: Errors.TransferDisabled,
+    });
+
+    expect(
+        wallet.sendAskToTransfer(
+            alice.address,
+            0,
+            175,
+            alice.address,
+            alice.address,
+            payload,
+            1,
+            inlineEmptyPayload(),
+            { value: CLAIM_MSG_VALUE },
+        ),
+    ).toHaveFailedTx<AskToTransfer>({
+        from: alice.address,
+        to: wallet.address,
+        exitCode: Errors.TransferDisabled,
+    });
+
+    expect(wallet.getWalletData().jettonBalance).toEqual(100);
+    expect(wallet.getClaimedAmount()).toEqual(100);
+    expect(minter.getJettonData().totalSupply).toEqual(100);
+}
+
 get fun `test claim: invalid proof is rejected`() {
     val (minter, admin, alice, bob) = deployMinter();
     val aliceLeaf = makeClaimLeaf(minter.address, 1, alice.address, 100);
@@ -118,6 +204,24 @@ get fun `test claim: invalid proof is rejected`() {
         exitCode: Errors.InvalidProof,
     });
 
+    val shortProof = beginCell().storeUint(1, 1).endCell();
+    expect(
+        claim(minter, alice, alice.address, 100, shortProof),
+    ).toHaveFailedTx<ClaimMintless>({
+        from: alice.address,
+        to: minter.address,
+        exitCode: Errors.InvalidProof,
+    });
+
+    val refOnlyProof = beginCell().storeRef(emptyContentCell()).endCell();
+    expect(
+        claim(minter, alice, alice.address, 100, refOnlyProof),
+    ).toHaveFailedTx<ClaimMintless>({
+        from: alice.address,
+        to: minter.address,
+        exitCode: Errors.InvalidProof,
+    });
+
     val proofWithExtraRef = beginCell()
         .storeUint(bobLeaf, 256)
         .storeUint(1, 1)
@@ -136,6 +240,40 @@ get fun `test claim: invalid proof is rejected`() {
         from: alice.address,
         to: minter.address,
     });
+}
+
+get fun `test claim: old root proof cannot be replayed after version update`() {
+    val (minter, admin, alice, _) = deployMinter();
+    updateSingleLeafRoot(minter, admin, 1, alice.address, 100);
+    expect(claim(minter, alice, alice.address, 100, emptyProof())).toHaveAllSuccessfulTxs();
+
+    updateSingleLeafRoot(minter, admin, 2, alice.address, 175);
+    expect(
+        claim(minter, alice, alice.address, 100, emptyProof()),
+    ).toHaveFailedTx<ClaimMintless>({
+        from: alice.address,
+        to: minter.address,
+        exitCode: Errors.InvalidProof,
+    });
+
+    val wallet = walletOf(minter, alice.address);
+    expect(wallet.getWalletData().jettonBalance).toEqual(100);
+    expect(wallet.getClaimedAmount()).toEqual(100);
+    expect(minter.getJettonData().totalSupply).toEqual(100);
+}
+
+get fun `test claim: zero cumulative amount is never mintable`() {
+    val (minter, admin, alice, _) = deployMinter();
+    updateSingleLeafRoot(minter, admin, 1, alice.address, 0);
+
+    expect(
+        claim(minter, alice, alice.address, 0, emptyProof()),
+    ).toHaveFailedTx<ClaimMintless>({
+        from: alice.address,
+        to: minter.address,
+        exitCode: Errors.NothingToClaim,
+    });
+    expect(minter.getJettonData().totalSupply).toEqual(0);
 }
 
 get fun `test claim: value below 0_01 TON is rejected`() {
@@ -173,6 +311,27 @@ get fun `test claim: sender must be owner`() {
         from: bob.address,
         to: minter.address,
         exitCode: Errors.NotOwner,
+    });
+    expect(minter.getJettonData().totalSupply).toEqual(0);
+}
+
+get fun `test claim: forged wallet notification cannot inflate master supply`() {
+    val (minter, admin, alice, bob) = deployMinter();
+    updateSingleLeafRoot(minter, admin, 1, alice.address, 100);
+
+    val forged = minter.sendMintlessClaimNotificationForMinter(
+        bob.address,
+        0,
+        100,
+        alice.address,
+        0,
+        100,
+        { value: ton("0.2") },
+    );
+    expect(forged).toHaveFailedTx<MintlessClaimNotificationForMinter>({
+        from: bob.address,
+        to: minter.address,
+        exitCode: Errors.NotValidWallet,
     });
     expect(minter.getJettonData().totalSupply).toEqual(0);
 }

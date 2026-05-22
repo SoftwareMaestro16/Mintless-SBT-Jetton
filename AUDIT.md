@@ -111,13 +111,22 @@ The Acton tests cover:
 - duplicate claim rejection;
 - cumulative root update minting only the delta;
 - standard transfer `custom_payload` claim path;
+- strict self-claim checks for `custom_payload` sender, destination,
+  response destination, and `forward_ton_amount`;
 - invalid proof rejection;
 - malformed proof rejection;
+- old-root proof replay rejection after a version update;
+- zero cumulative amount rejection;
 - claim below `0.01 TON` rejection;
 - owner-only claim;
+- forged claim notification rejection;
 - transfer rejection;
+- forged internal-transfer credit rejection;
 - owner-only burn;
+- zero burn rejection;
 - burn below `0.01 TON` rejection;
+- forged burn notification rejection;
+- master total-supply underflow guard;
 - forged burn bounce rejection;
 - burn does not reopen old entitlement;
 - non-admin rejection;
@@ -147,9 +156,16 @@ Merkle path, so external APIs must produce exactly that cell and include wallet
 `StateInit` for first-wallet claims if they want wallets to claim through the
 Jetton wallet route.
 
+This is not a drop-in implementation of the reference TEP-177 wallet-side
+MerkleProof/HashMap proof format. Native wallet automation such as Tonkeeper's
+mintless indexing may require a project-specific `custom_payload_api_uri`
+integration or a migration to the reference proof layout before launch.
+
 Mitigation: publish API documentation and golden test vectors for
 `custom_payload`, proof cell BOC, wallet address, and expected root before
-requesting wallet/indexer support.
+requesting wallet/indexer support. If automatic Tonkeeper/TonAPI mintless
+recognition is mandatory, test against their mintless tooling on testnet before
+mainnet deployment.
 
 ### Admin Trust
 

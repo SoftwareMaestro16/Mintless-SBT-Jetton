@@ -27,10 +27,11 @@ fun verifyMerkleProof(leafHash: uint256, rootHash: uint256, proof: cell): bool {
     var rest = proof.beginParse();
 
     while (rest.remainingBitsCount() > 0 || rest.remainingRefsCount() > 0) {
+        assert (rest.remainingBitsCount() == 257) throw Errors.InvalidProof;
+        assert (rest.remainingRefsCount() <= 1) throw Errors.InvalidProof;
+
         val siblingHash = rest.loadUint(256);
         val siblingOnRight = rest.loadUint(1) == 1;
-        assert (rest.remainingBitsCount() == 0) throw Errors.InvalidProof;
-        assert (rest.remainingRefsCount() <= 1) throw Errors.InvalidProof;
 
         currentHash = siblingOnRight
             ? hashMerklePair(currentHash, siblingHash)

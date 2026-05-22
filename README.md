@@ -283,6 +283,14 @@ full off-chain allocation dump. The wallet verifies owner intent and forwards a
 trusted claim to the master; the master verifies the proof against the current
 root/version; the wallet then mints only the cumulative delta.
 
+Important compatibility note: this is a Jetton-compatible SBT contract with a
+mintless-compatible `custom_payload` opcode, but it is not a byte-for-byte
+implementation of the reference TEP-177 exotic MerkleProof/HashMap proof
+layout. For automatic Tonkeeper/TonAPI mintless support, either your
+`custom_payload_api_uri` must serve this project's exact linked proof format and
+be accepted by the integration partner, or the contracts must be migrated to the
+reference proof layout and tested on testnet first.
+
 Normal transfers remain disabled: a transfer without this payload, to another
 recipient, with a non-zero `forward_ton_amount`, or from a non-owner sender is
 rejected. If a wallet is not deployed yet, a custom-payload API should return
@@ -340,4 +348,5 @@ When admin is `null`, no one can update roots, metadata, or admin again.
 - TON Jetton API: `get_jetton_data`, `get_wallet_data`, burn/transfer layouts
 - TON token metadata / TEP-64: on-chain metadata, `decimals` range `0..255`
 - TON mintless Jetton docs: Merkle roots, off-chain proof infrastructure
+- `ton-community/mintless-jetton`: reference TEP-177 proof/API implementation
 - TON deploy message docs: `StateInit` deployment model

@@ -8,8 +8,8 @@ import "sharding"
 import "storage"
 
 contract MintlessSbtMinter {
-    author: "Acton User"
-    version: "1.0.0"
+    author: "@SoftwareMaestro"
+    version: "1.0.1"
     description: "Mintless non-transferable SBT Jetton master with cumulative Merkle claims"
     storage: MinterStorage
     incomingMessages: AllowedMessageToMinter
@@ -120,6 +120,8 @@ fun onInternalMessage(in: InMessage) {
                     walletCode,
                 )
             ) throw Errors.NotValidWallet;
+            assert (msg.jettonAmount > 0) throw Errors.InvalidMessage;
+            assert (storage.totalSupply >= msg.jettonAmount) throw Errors.BalanceError;
 
             storage.totalSupply -= msg.jettonAmount;
             storage.save();

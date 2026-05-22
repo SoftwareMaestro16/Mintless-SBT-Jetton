@@ -4,8 +4,8 @@ import "messages"
 import "storage"
 
 contract MintlessSbtWallet {
-    author: "Acton User"
-    version: "1.0.0"
+    author: "@SoftwareMaestro"
+    version: "1.0.1"
     description: "Non-transferable SBT Jetton wallet"
     storage: WalletStorage
     incomingMessages: AllowedMessageToWallet
@@ -141,6 +141,7 @@ fun onInternalMessage(in: InMessage) {
 
             var storage = lazy WalletStorage.load();
             assert (in.senderAddress == storage.ownerAddress) throw Errors.NotOwner;
+            assert (msg.jettonAmount > 0) throw Errors.InvalidMessage;
             assert (storage.jettonBalance >= msg.jettonAmount) throw Errors.BalanceError;
             storage.jettonBalance -= msg.jettonAmount;
             storage.save();
